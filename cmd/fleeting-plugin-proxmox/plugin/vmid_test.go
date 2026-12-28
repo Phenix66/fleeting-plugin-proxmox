@@ -395,16 +395,42 @@ func TestCloneTemplateDoesNotRetryOtherCloneFailures(t *testing.T) {
 	require.ErrorContains(t, err, "failed to clone the template")
 }
 
-var (
-	errTestVMIDTaken   = errors.New("500 unable to create VM 109: config file already exists")
-	errTestCloneFailed = errors.New("500 Internal Server Error")
-)
-
 func TestIsVMIDTakenError(t *testing.T) {
 	t.Parallel()
 
-	require.True(t, isVMIDTakenError(errTestVMIDTaken, 109))
-	require.False(t, isVMIDTakenError(errTestVMIDTaken, 110), "the refusal is about another VMID")
-	require.False(t, isVMIDTakenError(errTestCloneFailed, 109))
-	require.False(t, isVMIDTakenError(nil, 109))
+	tests := []struct {
+		name     string
+		vmid     int
+		err      error
+		expected bool
+	}{
+		{
+			name:     "Proxmox VE <9.3 VM ID taken response",
+			err:      errors.New("bad request: 400 Parameter verification failed. - {\"vmid\":\"VM 109 already exists\"}"),
+			expected: true,
+		},
+		{
+			name:     "Proxmox VE 9.3+ ID taken response",
+			err:      errors.New("bad request: 400 Parameter verification failed. - {\"vmid\":\"guest ID 109 is already in use\"}"),
+			expected: true,
+		},
+		{
+			name:     "Not a VM ID taken error",
+			err:      errors.New("internal server error: 500 Internal Server Error"),
+			expected: false,
+		},
+		{
+			name:     "nil error",
+			err:      nil,
+			expected: false,
+		},
+	}
+
+	for _, testCase := range tests {
+		t.Run(testCase.name, func(t *testing.T) {
+			t.Parallel()
+
+			require.Equal(t, testCase.expected, isVMIDTakenError(testCase.err))
+		})
+	}
 }
