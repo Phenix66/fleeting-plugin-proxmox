@@ -28,3 +28,6 @@ make unit-test  # Runs the unit testing suite
 - When updating the Go and/or golangci-lint version, ensure to keep the GitHub actions in lock step.
 - Keep code comments brief and to the point, no run on sentences.
 - Log messages must contain the VM ID and instance name wherever possible.
+- If a unit test tests multiple scenarios, use a slice of anonymous structs that define the
+  inputs and expected outputs, then loop over the slice of scenarios as opposed to defining multiple
+  static calls. Ensure each test scenario is named to make it clear what the scenario is testing.

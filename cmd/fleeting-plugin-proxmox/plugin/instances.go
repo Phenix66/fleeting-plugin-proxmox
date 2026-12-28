@@ -328,7 +328,7 @@ func (ig *InstanceGroup) cloneTemplate(ctx context.Context, template *proxmox.Vi
 
 		// Another client can take the VMID between the moment it is read as free and the
 		// clone: Proxmox then refuses the clone, and the next free VMID is tried instead.
-		if !isVMIDTakenError(err, VMID) || attempt >= maxCloneAttempts {
+		if !isVMIDTakenError(err) || attempt >= maxCloneAttempts {
 			return -1, nil, fmt.Errorf("failed to clone the template: %w", err)
 		}
 

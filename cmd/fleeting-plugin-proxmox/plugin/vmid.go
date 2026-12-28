@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -279,23 +280,32 @@ func (ig *InstanceGroup) isVMIDFree(ctx context.Context, vmid int) (bool, error)
 		return true, nil
 	}
 
-	if strings.Contains(err.Error(), "already exists") {
+	if isVMIDTakenError(err) {
 		return false, nil
 	}
 
 	return false, fmt.Errorf("failed to check whether VMID %d is free: %w", vmid, err)
 }
 
-// isVMIDTakenError reports whether err is Proxmox refusing a clone because vmid was taken
-// since it was read as free. The clone handler checks for the new VMID's config file before
-// it starts the clone task and answers "unable to create VM <vmid>: config file already
-// exists".
-func isVMIDTakenError(err error, vmid int) bool {
+// isVMIDTakenError checks an error against known Proxmox VE API responses and reports
+// whether or not the error represents a given VM ID as having already been allocated
+// on the cluster.
+func isVMIDTakenError(err error) bool {
 	if err == nil {
 		return false
 	}
 
 	message := err.Error()
 
-	return strings.Contains(message, "already exists") && strings.Contains(message, strconv.Itoa(vmid))
+	// VmidExistsResponses defines known Proxmox VE API response substrings that indicate
+	// a VM ID given to the /cluster/nextid endpoint is already taken by an existing VM/LXC.
+	//   PVE <9.3: "VM <ID> already exists"
+	//	 PVE 9.3+: "guest ID <ID> is already in use"
+	vmidExistsResponses := []string{"already exists", "already in use"}
+
+	vmidExists := slices.ContainsFunc(vmidExistsResponses, func(s string) bool {
+		return strings.Contains(message, s)
+	})
+
+	return vmidExists
 }
